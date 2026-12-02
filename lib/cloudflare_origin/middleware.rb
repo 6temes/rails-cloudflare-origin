@@ -28,6 +28,8 @@ module CloudflareOrigin
     # With these gone and REMOTE_ADDR set to the visitor, Rack's request.ip and Rails' remote_ip
     # both return REMOTE_ADDR, and Rails' spoofing check has nothing to compare, so a forged header
     # can neither choose the client IP nor raise IpSpoofAttackError. X-Real-IP goes too, because some error trackers take the client IP from it.
+    # X-Forwarded-Ssl and X-Forwarded-Scheme go because Rack reads them before X-Forwarded-Proto, so
+    # a visitor could otherwise make a plain HTTP request look like HTTPS.
     # X-Forwarded-Proto and X-Forwarded-Port stay, since Cloudflare and the proxy server in front of
     # the app set them.
     FORWARDING_HEADERS = %w[
@@ -35,6 +37,8 @@ module CloudflareOrigin
       HTTP_FORWARDED
       HTTP_X_FORWARDED_FOR
       HTTP_X_FORWARDED_HOST
+      HTTP_X_FORWARDED_SCHEME
+      HTTP_X_FORWARDED_SSL
       HTTP_X_REAL_IP
     ].freeze
 
@@ -54,6 +58,11 @@ module CloudflareOrigin
       raise ArgumentError, "the current Cloudflare origin secret is blank" if current.blank?
 
       secrets = [current, previous].compact_blank
+      # A header value reaches the app with its edge whitespace trimmed, so a padded secret (one read
+      # from a file with its trailing newline, say) could never match and would 403 every page.
+      if secrets.any? { it != it.strip }
+        raise ArgumentError, "a Cloudflare origin secret has leading or trailing whitespace"
+      end
       if secrets.any? { it.length < MINIMUM_LENGTH }
         raise ArgumentError, "a Cloudflare origin secret is shorter than #{MINIMUM_LENGTH} characters"
       end

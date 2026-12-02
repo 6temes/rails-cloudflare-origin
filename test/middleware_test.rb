@@ -8,10 +8,14 @@ class MiddlewareTest < ActiveSupport::TestCase
   PREVIOUS = "previous-secret-0123456789abcdef012345678"
   PROXY_ADDRESS = "172.16.0.2"
   # Literal rather than read from the middleware, so dropping a header from its list fails a test.
-  STRIPPED_HEADERS = %w[HTTP_CLIENT_IP HTTP_FORWARDED HTTP_X_FORWARDED_FOR HTTP_X_FORWARDED_HOST HTTP_X_REAL_IP HTTP_X_ORIGIN_SECRET].freeze
+  STRIPPED_HEADERS = %w[
+    HTTP_CLIENT_IP HTTP_FORWARDED HTTP_X_FORWARDED_FOR HTTP_X_FORWARDED_HOST HTTP_X_FORWARDED_SCHEME
+    HTTP_X_FORWARDED_SSL HTTP_X_REAL_IP HTTP_X_ORIGIN_SECRET
+  ].freeze
   FORGED = {
     "HTTP_FORWARDED" => "for=10.0.0.1", "HTTP_X_FORWARDED_FOR" => "198.51.100.4", "HTTP_CLIENT_IP" => "10.0.0.2",
-    "HTTP_X_REAL_IP" => "10.0.0.3", "HTTP_X_FORWARDED_HOST" => "evil.example.net"
+    "HTTP_X_REAL_IP" => "10.0.0.3", "HTTP_X_FORWARDED_HOST" => "evil.example.net",
+    "HTTP_X_FORWARDED_SCHEME" => "https", "HTTP_X_FORWARDED_SSL" => "on"
   }.freeze
 
   # Reports what a Rails app would see, through the real RemoteIp middleware, so a forged header
@@ -23,6 +27,7 @@ class MiddlewareTest < ActiveSupport::TestCase
         "ip" => request.ip,
         "remote_ip" => request.remote_ip,
         "present" => STRIPPED_HEADERS.select { env.key? it },
+        "ssl" => request.ssl?,
         "x_forwarded_proto" => env["HTTP_X_FORWARDED_PROTO"]
       }
       [200, {"content-type" => "application/json"}, [seen.to_json]]
@@ -132,6 +137,13 @@ class MiddlewareTest < ActiveSupport::TestCase
     assert_empty seen(call(headers: through_cloudflare(**FORGED)))["present"]
   end
 
+  test "takes the scheme from X-Forwarded-Proto, not a forged X-Forwarded-Ssl or X-Forwarded-Scheme" do
+    headers = through_cloudflare "HTTP_X_FORWARDED_PROTO" => "http", "HTTP_X_FORWARDED_SSL" => "on",
+      "HTTP_X_FORWARDED_SCHEME" => "https"
+
+    assert_equal false, seen(call(headers:))["ssl"]
+  end
+
   test "keeps X-Forwarded-Proto" do
     result = seen call(headers: through_cloudflare("HTTP_X_FORWARDED_PROTO" => "https"))
 
@@ -184,6 +196,16 @@ class MiddlewareTest < ActiveSupport::TestCase
       [nil, PREVIOUS].each do |previous|
         error = assert_raises(ArgumentError) { middleware current: blank, previous: }
         assert_equal "the current Cloudflare origin secret is blank", error.message
+      end
+    end
+  end
+
+  # A header value never carries edge whitespace, so such a secret could never match a request.
+  ["#{CURRENT}\n", " #{CURRENT}", "#{CURRENT} "].each do |padded|
+    test "refuses to start with a secret of #{padded.inspect}, current or previous" do
+      [{current: padded, previous: nil}, {current: CURRENT, previous: padded}].each do |secrets|
+        error = assert_raises(ArgumentError) { middleware(**secrets) }
+        assert_equal "a Cloudflare origin secret has leading or trailing whitespace", error.message
       end
     end
   end

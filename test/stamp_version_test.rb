@@ -78,8 +78,10 @@ class StampVersionTest < ActiveSupport::TestCase
 
   # A child process without bundler, so this suite's own constant is never redefined.
   def loaded_version
-    stdout, status = Open3.capture2({"RUBYOPT" => nil, "BUNDLE_GEMFILE" => nil}, RbConfig.ruby, "-e", "load ARGV[0]; print CloudflareOrigin::VERSION", @path)
+    stdout, stderr, status = Open3.capture3({"BUNDLER_SETUP" => nil, "BUNDLE_GEMFILE" => nil, "RUBYOPT" => nil}, RbConfig.ruby, "-e", "load ARGV[0]; print CloudflareOrigin::VERSION", @path)
     assert status.success?
+    # A child that loaded bundler would already hold this gem's constant and warn on redefining it.
+    assert_empty stderr
     stdout
   end
 end
