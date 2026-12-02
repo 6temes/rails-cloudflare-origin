@@ -6,14 +6,24 @@ module CloudflareOrigin
       next if Rails.env.local?
 
       current = Railtie.secret app, :cloudflare_origin_secret
+      previous = Railtie.secret app, :cloudflare_origin_secret_previous
       if current.blank?
-        Rails.logger.warn "rails-cloudflare-origin: middleware not installed because no origin secret is configured"
+        # A rotation slip, never a build: the current value was dropped instead of the previous one.
+        if previous.present?
+          raise ArgumentError, "rails-cloudflare-origin: a previous origin secret is configured without a current one"
+        end
+        # An app booted without its secret would answer requests that skipped Cloudflare, so only a
+        # boot that has no credentials on purpose, such as an asset build, may go on without one.
+        unless ENV["SECRET_KEY_BASE_DUMMY"].present?
+          raise ArgumentError, "rails-cloudflare-origin: no origin secret is configured; " \
+            "set CLOUDFLARE_ORIGIN_SECRET or the cloudflare_origin_secret credential"
+        end
+
+        Rails.logger.warn "rails-cloudflare-origin: middleware not installed because SECRET_KEY_BASE_DUMMY is set"
         next
       end
 
-      app.config.middleware.insert_before 0, Middleware,
-        current:,
-        previous: Railtie.secret(app, :cloudflare_origin_secret_previous)
+      app.config.middleware.insert_before 0, Middleware, current:, previous:
     end
 
     # The environment variable wins when set, so a host can supply the secret without editing

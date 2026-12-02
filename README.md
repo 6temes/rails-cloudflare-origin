@@ -37,7 +37,7 @@ The gem reads two secrets, each from an environment variable first and from the 
 
 | Secret | Environment variable | Credential |
 | --- | --- | --- |
-| Current, required to switch the gem on | `CLOUDFLARE_ORIGIN_SECRET` | `cloudflare_origin_secret` |
+| Current, required outside `development` and `test` | `CLOUDFLARE_ORIGIN_SECRET` | `cloudflare_origin_secret` |
 | Previous, being rotated out, optional | `CLOUDFLARE_ORIGIN_SECRET_PREVIOUS` | `cloudflare_origin_secret_previous` |
 
 Each secret is resolved on its own: a non-blank environment variable wins over the credential. A variable left set on the host therefore overrides the credential without any warning, so a stale one keeps an old value in force after you rotate the credential.
@@ -48,9 +48,9 @@ A secret that is present but shorter than 32 characters, or that starts or ends 
 
 ## When it is on
 
-The middleware is installed only when a current secret is present, and never in the `development` and `test` environments, even when a secret is set, so local requests and specs see the headers they send.
+The middleware is installed in every environment except `development` and `test`, where it is never installed, even when a secret is set, so local requests and specs see the headers they send.
 
-When no current secret is present, the gem installs nothing. Outside `development` and `test` it logs a warning at boot saying the middleware is not installed. An asset build that boots without credentials has no secret, so it is simply off.
+Outside `development` and `test`, a boot without a current secret fails, because the app would otherwise answer requests that skipped Cloudflare. So does a boot with a previous secret but no current one, which is a rotation that removed the wrong value. The one exception is a boot with `SECRET_KEY_BASE_DUMMY` set, which Rails uses for steps that run without credentials, such as an asset build: there the gem installs nothing and logs a warning saying so. Set `SECRET_KEY_BASE_DUMMY` on any other credential-less boot that serves no requests.
 
 ## Requirements
 
