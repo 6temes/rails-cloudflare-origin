@@ -28,7 +28,7 @@ File.write stamped, source.sub(pattern) { "#{$1}\"#{version}\"" }
 # version.rb is replaced only once the copy passes.
 check = "load ARGV[0]; exit(CloudflareOrigin::VERSION == ARGV[1])"
 begin
-  unless system({"RUBYOPT" => nil, "BUNDLE_GEMFILE" => nil}, RbConfig.ruby, "-e", check, File.expand_path(stamped), version, out: File::NULL, err: File::NULL)
+  unless system({"BUNDLER_SETUP" => nil, "BUNDLE_GEMFILE" => nil, "RUBYOPT" => nil}, RbConfig.ruby, "-e", check, File.expand_path(stamped), version, out: File::NULL, err: File::NULL)
     abort "stamp-version: #{path} does not load as #{version.inspect} once stamped; left it unchanged"
   end
   File.rename stamped, path

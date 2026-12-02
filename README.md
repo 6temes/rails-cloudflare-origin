@@ -14,7 +14,7 @@ A Railtie installs the middleware at the top of the stack, above anything the ap
 
 ## What it does on each request
 
-1. Removes `Forwarded`, `Client-IP`, `X-Forwarded-For`, `X-Real-IP` and `X-Forwarded-Host`. A visitor can send any of these, and conflicting values make Rails raise `ActionDispatch::RemoteIp::IpSpoofAttackError`, which surfaces as a 500. `X-Forwarded-Proto` and `X-Forwarded-Port` stay.
+1. Removes `Forwarded`, `Client-IP`, `X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Host`, `X-Forwarded-Ssl` and `X-Forwarded-Scheme`. A visitor can send any of these: conflicting client addresses make Rails raise `ActionDispatch::RemoteIp::IpSpoofAttackError`, which surfaces as a 500, and Rack reads `X-Forwarded-Ssl` and `X-Forwarded-Scheme` before `X-Forwarded-Proto`, so a visitor could make a plain HTTP request look like HTTPS. `X-Forwarded-Proto` and `X-Forwarded-Port` stay.
 2. Takes the `X-Origin-Secret` header out of the request, so it never reaches the app, its logs, or an error tracker.
 3. Lets a `GET` or `HEAD` of exactly `/up` through without the secret when it carries no `CF-Ray` header. This is the platform's health check, which reaches the app directly instead of through Cloudflare. A `/up` that came through Cloudflare still needs the secret.
 4. Answers anything else without a matching secret with a `403` and `cache-control: no-store`.
@@ -37,20 +37,20 @@ The gem reads two secrets, each from an environment variable first and from the 
 
 | Secret | Environment variable | Credential |
 | --- | --- | --- |
-| Current, required to switch the gem on | `CLOUDFLARE_ORIGIN_SECRET` | `cloudflare_origin_secret` |
+| Current, required outside `development` and `test` | `CLOUDFLARE_ORIGIN_SECRET` | `cloudflare_origin_secret` |
 | Previous, being rotated out, optional | `CLOUDFLARE_ORIGIN_SECRET_PREVIOUS` | `cloudflare_origin_secret_previous` |
 
 Each secret is resolved on its own: a non-blank environment variable wins over the credential. A variable left set on the host therefore overrides the credential without any warning, so a stale one keeps an old value in force after you rotate the credential.
 
 Both secrets are accepted, so the value rotates without an outage: set the new value as the current secret and the old one as the previous secret, deploy, switch the Transform Rule to the new value, then remove the previous one.
 
-A secret that is present but shorter than 32 characters fails the boot, so a broken value stops a deploy instead of answering every request with a 403. A blank secret counts as absent.
+A secret that is present but shorter than 32 characters, or that starts or ends with whitespace (such as the trailing newline of a value read from a file), fails the boot, so a broken value stops a deploy instead of answering every request with a 403. A blank secret counts as absent.
 
 ## When it is on
 
-The middleware is installed only when a current secret is present, and never in the `development` and `test` environments, even when a secret is set, so local requests and specs see the headers they send.
+The middleware is installed in every environment except `development` and `test`, where it is never installed, even when a secret is set, so local requests and specs see the headers they send.
 
-When no current secret is present, the gem installs nothing. Outside `development` and `test` it logs a warning at boot saying the middleware is not installed. An asset build that boots without credentials has no secret, so it is simply off.
+Outside `development` and `test`, a boot without a current secret fails, because the app would otherwise answer requests that skipped Cloudflare. So does a boot with a previous secret but no current one, which is a rotation that removed the wrong value. The one exception is a boot with `SECRET_KEY_BASE_DUMMY` set and neither secret configured, which Rails uses for steps that run without credentials, such as an asset build: there the gem installs nothing and logs a warning saying so. A previous secret without a current one still fails the boot. Set `SECRET_KEY_BASE_DUMMY` on any other credential-less boot that serves no requests.
 
 ## Requirements
 

@@ -10,13 +10,15 @@ class RailtieTest < ActiveSupport::TestCase
   SECRET = "s" * 32
   PREVIOUS = "p" * 32
   SHORT = "x" * 31
-  WARNING = "middleware not installed because no origin secret is configured"
+  MISSING = "no origin secret is configured"
+  ORPHANED = "a previous origin secret is configured without a current one"
 
   def boot(rails_env:, credentials: nil, env: {})
     Dir.mktmpdir do |dir|
       # Unset unless a test sets them, so a secret in the developer's shell cannot leak in.
       child_env = {"RAILS_ENV" => rails_env, "SECRET_KEY_BASE" => "k" * 64,
-                   "CLOUDFLARE_ORIGIN_SECRET" => nil, "CLOUDFLARE_ORIGIN_SECRET_PREVIOUS" => nil}.merge env
+                   "CLOUDFLARE_ORIGIN_SECRET" => nil, "CLOUDFLARE_ORIGIN_SECRET_PREVIOUS" => nil,
+                   "SECRET_KEY_BASE_DUMMY" => nil}.merge env
 
       if credentials
         key_path = File.join dir, "credentials.key"
@@ -41,10 +43,10 @@ class RailtieTest < ActiveSupport::TestCase
     stdout.split "\n"
   end
 
-  def assert_boot_fails(...)
-    _stdout, stderr, status = boot(...)
+  def assert_boot_fails(*, reason: "shorter than 32 characters", **)
+    _stdout, stderr, status = boot(*, **)
     assert_not status.success?, "expected the boot to fail"
-    assert_includes stderr, "shorter than 32 characters"
+    assert_includes stderr, reason
   end
 
   def assert_installs(...)
@@ -60,34 +62,46 @@ class RailtieTest < ActiveSupport::TestCase
     end
   end
 
-  test "without a current secret: installs nothing and warns in production" do
-    _stdout, stderr, status = boot rails_env: "production", credentials: {"unrelated" => "value"}
-
-    assert status.success?, stderr
-    assert_includes stderr, WARNING
-  end
-
-  test "without a current secret: keeps the middleware out of the stack in production" do
-    assert_not_includes stack(rails_env: "production"), "CloudflareOrigin::Middleware"
+  test "without a current secret: fails the boot in production" do
+    assert_boot_fails rails_env: "production", credentials: {"unrelated" => "value"}, reason: MISSING
+    assert_boot_fails rails_env: "production", reason: MISSING
+    assert_boot_fails rails_env: "production", reason: "set SECRET_KEY_BASE_DUMMY"
   end
 
   test "without a current secret: treats a blank credential as absent" do
-    assert_not_includes stack(rails_env: "production", credentials: {"cloudflare_origin_secret" => ""}),
-      "CloudflareOrigin::Middleware"
+    assert_boot_fails rails_env: "production", credentials: {"cloudflare_origin_secret" => ""}, reason: MISSING
   end
 
-  test "without a current secret: does not warn in the test environment" do
-    _stdout, stderr, _status = boot rails_env: "test"
-
-    assert_not_includes stderr, WARNING
+  test "without a current secret: fails the boot when only the previous secret is set" do
+    assert_boot_fails rails_env: "production", credentials: {"cloudflare_origin_secret_previous" => PREVIOUS},
+      reason: ORPHANED
+    assert_boot_fails rails_env: "production", reason: ORPHANED,
+      env: {"CLOUDFLARE_ORIGIN_SECRET_PREVIOUS" => PREVIOUS, "SECRET_KEY_BASE_DUMMY" => "1"}
   end
 
-  test "installs nothing in the test environment, even with a secret" do
-    names = stack rails_env: "test", credentials: {"cloudflare_origin_secret" => SECRET},
-      env: {"CLOUDFLARE_ORIGIN_SECRET" => SECRET}
+  # SECRET_KEY_BASE_DUMMY marks a boot that has no credentials on purpose, such as an asset build.
+  test "without a current secret: installs nothing and boots when SECRET_KEY_BASE_DUMMY is set" do
+    _stdout, stderr, status = boot rails_env: "production", env: {"SECRET_KEY_BASE_DUMMY" => "1"}
 
-    assert_equal "InitializerMiddleware", names.first
-    assert_not_includes names, "CloudflareOrigin::Middleware"
+    assert status.success?, stderr
+    assert_includes stderr, "middleware not installed"
+  end
+
+  ["development", "test"].each do |rails_env|
+    test "without a current secret: boots quietly in the #{rails_env} environment" do
+      _stdout, stderr, status = boot(rails_env:)
+
+      assert status.success?, stderr
+      assert_not_includes stderr, MISSING
+    end
+
+    test "installs nothing in the #{rails_env} environment, even with a secret" do
+      names = stack rails_env:, credentials: {"cloudflare_origin_secret" => SECRET},
+        env: {"CLOUDFLARE_ORIGIN_SECRET" => SECRET}
+
+      assert_equal "InitializerMiddleware", names.first
+      assert_not_includes names, "CloudflareOrigin::Middleware"
+    end
   end
 
   test "accepts a previous secret alongside the current one" do
@@ -107,6 +121,11 @@ class RailtieTest < ActiveSupport::TestCase
   test "fails the boot when the previous credential is shorter than 32 characters" do
     assert_boot_fails rails_env: "production",
       credentials: {"cloudflare_origin_secret" => SECRET, "cloudflare_origin_secret_previous" => SHORT}
+  end
+
+  test "fails the boot when a secret ends in a newline" do
+    assert_boot_fails rails_env: "production", env: {"CLOUDFLARE_ORIGIN_SECRET" => "#{SECRET}\n"},
+      reason: "leading or trailing whitespace"
   end
 
   test "environment: installs from the variable alone" do
