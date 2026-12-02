@@ -44,7 +44,7 @@ Each secret is resolved on its own: a non-blank environment variable wins over t
 
 Both secrets are accepted, so the value rotates without an outage: set the new value as the current secret and the old one as the previous secret, deploy, switch the Transform Rule to the new value, then remove the previous one.
 
-A secret that is present but shorter than 32 characters fails the boot, so a broken value stops a deploy instead of answering every request with a 403. A blank secret counts as absent.
+A secret that is present but shorter than 32 characters, or that starts or ends with whitespace (such as the trailing newline of a value read from a file), fails the boot, so a broken value stops a deploy instead of answering every request with a 403. A blank secret counts as absent.
 
 ## When it is on
 

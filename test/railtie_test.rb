@@ -41,10 +41,10 @@ class RailtieTest < ActiveSupport::TestCase
     stdout.split "\n"
   end
 
-  def assert_boot_fails(...)
-    _stdout, stderr, status = boot(...)
+  def assert_boot_fails(*, reason: "shorter than 32 characters", **)
+    _stdout, stderr, status = boot(*, **)
     assert_not status.success?, "expected the boot to fail"
-    assert_includes stderr, "shorter than 32 characters"
+    assert_includes stderr, reason
   end
 
   def assert_installs(...)
@@ -107,6 +107,11 @@ class RailtieTest < ActiveSupport::TestCase
   test "fails the boot when the previous credential is shorter than 32 characters" do
     assert_boot_fails rails_env: "production",
       credentials: {"cloudflare_origin_secret" => SECRET, "cloudflare_origin_secret_previous" => SHORT}
+  end
+
+  test "fails the boot when a secret ends in a newline" do
+    assert_boot_fails rails_env: "production", env: {"CLOUDFLARE_ORIGIN_SECRET" => "#{SECRET}\n"},
+      reason: "leading or trailing whitespace"
   end
 
   test "environment: installs from the variable alone" do

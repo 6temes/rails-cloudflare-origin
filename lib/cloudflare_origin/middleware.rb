@@ -58,6 +58,11 @@ module CloudflareOrigin
       raise ArgumentError, "the current Cloudflare origin secret is blank" if current.blank?
 
       secrets = [current, previous].compact_blank
+      # A header value reaches the app with its edge whitespace trimmed, so a padded secret (one read
+      # from a file with its trailing newline, say) could never match and would 403 every page.
+      if secrets.any? { it != it.strip }
+        raise ArgumentError, "a Cloudflare origin secret has leading or trailing whitespace"
+      end
       if secrets.any? { it.length < MINIMUM_LENGTH }
         raise ArgumentError, "a Cloudflare origin secret is shorter than #{MINIMUM_LENGTH} characters"
       end

@@ -200,6 +200,16 @@ class MiddlewareTest < ActiveSupport::TestCase
     end
   end
 
+  # A header value never carries edge whitespace, so such a secret could never match a request.
+  ["#{CURRENT}\n", " #{CURRENT}", "#{CURRENT} "].each do |padded|
+    test "refuses to start with a secret of #{padded.inspect}, current or previous" do
+      [{current: padded, previous: nil}, {current: CURRENT, previous: padded}].each do |secrets|
+        error = assert_raises(ArgumentError) { middleware(**secrets) }
+        assert_equal "a Cloudflare origin secret has leading or trailing whitespace", error.message
+      end
+    end
+  end
+
   test "refuses to start with a secret shorter than 32 characters" do
     long = "a" * 32
 
