@@ -14,7 +14,7 @@ A Railtie installs the middleware at the top of the stack, above anything the ap
 
 ## What it does on each request
 
-1. Removes `Forwarded`, `Client-IP`, `X-Forwarded-For`, `X-Real-IP` and `X-Forwarded-Host`. A visitor can send any of these, and conflicting values make Rails raise `ActionDispatch::RemoteIp::IpSpoofAttackError`, which surfaces as a 500. `X-Forwarded-Proto` and `X-Forwarded-Port` stay.
+1. Removes `Forwarded`, `Client-IP`, `X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Host`, `X-Forwarded-Ssl` and `X-Forwarded-Scheme`. A visitor can send any of these: conflicting client addresses make Rails raise `ActionDispatch::RemoteIp::IpSpoofAttackError`, which surfaces as a 500, and Rack reads `X-Forwarded-Ssl` and `X-Forwarded-Scheme` before `X-Forwarded-Proto`, so a visitor could make a plain HTTP request look like HTTPS. `X-Forwarded-Proto` and `X-Forwarded-Port` stay.
 2. Takes the `X-Origin-Secret` header out of the request, so it never reaches the app, its logs, or an error tracker.
 3. Lets a `GET` or `HEAD` of exactly `/up` through without the secret when it carries no `CF-Ray` header. This is the platform's health check, which reaches the app directly instead of through Cloudflare. A `/up` that came through Cloudflare still needs the secret.
 4. Answers anything else without a matching secret with a `403` and `cache-control: no-store`.
