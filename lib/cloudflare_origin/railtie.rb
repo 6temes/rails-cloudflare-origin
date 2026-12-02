@@ -16,7 +16,8 @@ module CloudflareOrigin
         # boot that has no credentials on purpose, such as an asset build, may go on without one.
         unless ENV["SECRET_KEY_BASE_DUMMY"].present?
           raise ArgumentError, "rails-cloudflare-origin: no origin secret is configured; " \
-            "set CLOUDFLARE_ORIGIN_SECRET or the cloudflare_origin_secret credential"
+            "set CLOUDFLARE_ORIGIN_SECRET or the cloudflare_origin_secret credential, or, for a step that " \
+            "serves no requests such as an asset build, set SECRET_KEY_BASE_DUMMY"
         end
 
         Rails.logger.warn "rails-cloudflare-origin: middleware not installed because SECRET_KEY_BASE_DUMMY is set"

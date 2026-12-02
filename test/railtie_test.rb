@@ -65,6 +65,7 @@ class RailtieTest < ActiveSupport::TestCase
   test "without a current secret: fails the boot in production" do
     assert_boot_fails rails_env: "production", credentials: {"unrelated" => "value"}, reason: MISSING
     assert_boot_fails rails_env: "production", reason: MISSING
+    assert_boot_fails rails_env: "production", reason: "set SECRET_KEY_BASE_DUMMY"
   end
 
   test "without a current secret: treats a blank credential as absent" do
