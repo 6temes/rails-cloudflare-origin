@@ -50,7 +50,7 @@ A secret that is present but shorter than 32 characters, or that starts or ends 
 
 The middleware is installed in every environment except `development` and `test`, where it is never installed, even when a secret is set, so local requests and specs see the headers they send.
 
-Outside `development` and `test`, a boot without a current secret fails, because the app would otherwise answer requests that skipped Cloudflare. So does a boot with a previous secret but no current one, which is a rotation that removed the wrong value. The one exception is a boot with `SECRET_KEY_BASE_DUMMY` set, which Rails uses for steps that run without credentials, such as an asset build: there the gem installs nothing and logs a warning saying so. Set `SECRET_KEY_BASE_DUMMY` on any other credential-less boot that serves no requests.
+Outside `development` and `test`, a boot without a current secret fails, because the app would otherwise answer requests that skipped Cloudflare. So does a boot with a previous secret but no current one, which is a rotation that removed the wrong value. The one exception is a boot with `SECRET_KEY_BASE_DUMMY` set and neither secret configured, which Rails uses for steps that run without credentials, such as an asset build: there the gem installs nothing and logs a warning saying so. A previous secret without a current one still fails the boot. Set `SECRET_KEY_BASE_DUMMY` on any other credential-less boot that serves no requests.
 
 ## Requirements
 
