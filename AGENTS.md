@@ -40,10 +40,13 @@ Minitest, run with `bundle exec rake test`. `Rack::MockRequest.env_for` sets no 
 
 ## Releasing
 
-Publishing the release draft is the whole release: there is no version-bump commit, no local step and no API key.
+Publishing the release draft and approving its deployment is the whole release: there is no version-bump commit, no local step and no API key.
 
 1. Every push to `main` updates a draft GitHub release from the merged pull request titles. Its version bumps the highest published release: a pull request labelled `major` or `minor` bumps that part, and any other pull request bumps the patch.
 2. Publish the draft. Its `vX.Y.Z` tag runs `release.yml`, which runs `ci.yml` on the tagged commit and, only if that passes, stamps the version into `lib/cloudflare_origin/version.rb` with `bin/stamp-version`, builds the gem and pushes it through RubyGems trusted publishing in the `release` environment.
+3. Approve the deployment. The `release` environment requires a reviewer, with no admin bypass, so the `publish` job waits until the run is approved from its page in the Actions tab (Review deployments).
+
+Only a repository admin can create a `v*` tag, and no one can move or delete one; both are tag rulesets in the repository settings.
 
 `lib/cloudflare_origin/version.rb` holds the placeholder `0.0.1.dev` and is never bumped by hand.
 
