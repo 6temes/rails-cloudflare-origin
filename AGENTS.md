@@ -18,6 +18,12 @@ Do not name the third-party services the company uses (its hosting platform, err
 
 Before every commit, push or PR, read the full diff and the message or description you are about to publish with this list in mind. When in doubt, leave it out and ask.
 
+## Open source
+
+This repository is public and open source, and CodeRabbit reviews every pull request.
+
+Never commit personal information: local paths and home directories, machine and host names, IP addresses, email addresses, credentials and tokens, names of private repositories or organisations, or anything about the maintainer's other projects or clients. Check every diff for it before committing, docs and test fixtures included.
+
 ## What this gem is
 
 A Rack middleware, installed by a Railtie, that refuses requests which did not come through Cloudflare and sets the client IP from `CF-Connecting-IP`. See `README.md` for the behavior and the Cloudflare setup it assumes.
