@@ -9,14 +9,20 @@ The gem must read as a generic library for any Rails app behind Cloudflare. Noth
 - **Secrets:** tokens, API keys, passwords, credentials, origin secret values, or private URLs.
 - **Internal systems:** names of the company's apps, services, hosting apps, databases, domains, hostnames, Cloudflare zones, monitoring projects, internal tools, or infrastructure layout.
 - **Internal work:** issue or PR numbers and contents from private repositories, internal plan documents, their paths or their unit IDs, incident details, security measures or weaknesses, or measurements taken on production systems.
-- **People and customers:** names, emails, customer or employee data, or business details.
+- **People and customers:** names, emails, customer or employee data, or business details. The one exception is the authorship metadata described under "Open source".
 - **Local machine details:** absolute paths from a developer's checkout, usernames, or machine names.
 
-Naming a private repository is fine; quoting or summarizing its contents is not. When a change was motivated by an internal incident, describe the general problem the gem solves ("a forged `Forwarded` header made Rails raise"), never the internal system where it happened.
+When a change was motivated by an internal incident, describe the general problem the gem solves ("a forged `Forwarded` header made Rails raise"), never the internal system where it happened.
 
 Do not name the third-party services the company uses (its hosting platform, error tracker or other vendors) in code, comments or docs: describe the role instead ("a proxy server in front of the app", "an error tracker").
 
 Before every commit, push or PR, read the full diff and the message or description you are about to publish with this list in mind. When in doubt, leave it out and ask.
+
+## Open source
+
+This repository is public and open source, and CodeRabbit reviews every pull request.
+
+Never commit personal information: local paths and home directories, machine and host names, IP addresses, email addresses, credentials and tokens, names of private repositories or organisations, or anything about the maintainer's other projects or clients. Check every diff for it before committing, docs and test fixtures included. The one exception is authorship: the author name and contact email in the gemspec, `LICENSE` and a code of conduct are public metadata and allowed.
 
 ## What this gem is
 
