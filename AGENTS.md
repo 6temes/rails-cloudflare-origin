@@ -20,7 +20,7 @@ Before every commit, push or PR, read the full diff and the message or descripti
 
 ## Open source
 
-This repository is public and open source, and CodeRabbit reviews every pull request.
+This repository is public and open source, and CodeRabbit reviews pull requests. It skips some, such as Dependabot updates, so check that a review ran before relying on one.
 
 Never commit personal information: local paths and home directories, machine and host names, IP addresses, email addresses, credentials and tokens, names of private repositories or organisations, or anything about the maintainer's other projects or clients. Check every diff for it before committing, docs and test fixtures included. The one exception is authorship: the author name and contact email in the gemspec, `LICENSE` and a code of conduct are public metadata and allowed.
 
@@ -49,7 +49,7 @@ Minitest, run with `bundle exec rake test`. `Rack::MockRequest.env_for` sets no 
 Publishing the release draft and approving its deployment is the whole release: there is no version-bump commit, no local step and no API key.
 
 1. Every push to `main` updates a draft GitHub release from the merged pull request titles. Its version bumps the highest published release: a pull request labelled `major` or `minor` bumps that part, and any other pull request bumps the patch.
-2. Publish the draft. Its `vX.Y.Z` tag runs `release.yml`, which runs `ci.yml` on the tagged commit and, only if that passes, stamps the version into `lib/cloudflare_origin/version.rb` with `bin/stamp-version`, builds the gem and pushes it through RubyGems trusted publishing in the `release` environment.
+2. Check the draft's version, then publish it. Dependabot labels its own pull requests `major` or `minor` by the size of the dependency update, so a CI action update can raise the gem's version: replace that label with `patch` and run the `Release Drafter` workflow on `main` again. The draft's `vX.Y.Z` tag runs `release.yml`, which runs `ci.yml` on the tagged commit and, only if that passes, stamps the version into `lib/cloudflare_origin/version.rb` with `bin/stamp-version`, builds the gem and pushes it through RubyGems trusted publishing in the `release` environment.
 3. Approve the deployment. The `release` environment requires a reviewer, with no admin bypass, so the `publish` job waits until the run is approved from its page in the Actions tab (Review deployments).
 
 Only a repository admin can create a `v*` tag, and no one can move or delete one; both are tag rulesets in the repository settings.
